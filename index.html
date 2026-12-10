@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#7046a3">
+<title>¡Misión: Presto atención!</title>
+<style>
+:root{--purple:#7046a3;--pink:#f4eaff;--ink:#282238;--muted:#6d6678;--green:#16834b}
+*{box-sizing:border-box}
+body{margin:0;background:linear-gradient(145deg,#f8f2ff,#fff7f2);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);min-height:100vh}
+main{max-width:760px;margin:auto;padding:18px}
+.card{background:white;border-radius:24px;padding:clamp(18px,4vw,30px);box-shadow:0 8px 30px #39205c16;margin:14px 0}
+.center{text-align:center}
+h1{font-size:clamp(1.7rem,5vw,2.5rem);margin:8px 0}
+h2{font-size:1.35rem;margin:8px 0}
+p{line-height:1.5}
+.hero{font-size:clamp(3rem,12vw,5rem);margin:8px}
+button{font:inherit;font-weight:700;border:0;border-radius:15px;padding:14px 18px;cursor:pointer;background:#f0e8fa;color:#38254c}
+button:focus-visible{outline:4px solid #f1a63c;outline-offset:3px}
+.primary{background:var(--purple);color:white}
+.wide{width:100%;margin-top:12px}
+.small{font-size:.9rem;color:var(--muted)}
+.topline{display:flex;justify-content:space-between;gap:10px;color:var(--muted);font-size:.92rem}
+.track{height:10px;background:#eee8f5;border-radius:20px;overflow:hidden;margin:10px 0 20px}
+.fill{height:100%;background:var(--purple);width:0;transition:width .2s}
+.picture{font-size:clamp(2.5rem,10vw,4.5rem);margin:14px 0}
+.prompt{font-size:1.3rem;font-weight:750}
+.choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:18px}
+.choice{font-size:clamp(2rem,8vw,3rem);min-height:88px;border:2px solid #eee5f5;background:#fff}
+.choice.correct{border:3px solid var(--green);background:#effaf3}
+.choice:disabled{cursor:default;opacity:1}
+.feedback{font-weight:750;min-height:32px;margin:14px 0 0}
+.hidden{display:none!important}
+footer{text-align:center;color:var(--muted);font-size:.82rem;padding:12px}
+@media(max-width:420px){main{padding:10px}.choices{gap:8px}.choice{min-height:76px}}
+</style>
+</head>
+<body>
+<main>
+<section class="card center" id="welcome">
+  <div class="hero">👀 👂 🧠</div>
+  <h1>¡Misión: Presto atención!</h1>
+  <p>Observa, escucha y actúa. ¡Acepta los retos y demuestra tu atención!</p>
+  <p class="small">Actividad para niñas y niños de preescolar. Juega con el acompañamiento de tu maestra.</p>
+  <button class="primary wide" id="start">¡Comenzar!</button>
+</section>
+
+<section class="card hidden" id="game" aria-live="polite">
+  <div class="topline"><span id="level">Nivel 1</span><span id="counter">Reto 1 de 8</span></div>
+  <div class="track"><div class="fill" id="progress"></div></div>
+  <div class="center">
+    <div class="picture" id="picture">☀️</div>
+    <div class="prompt" id="prompt"></div>
+    <p id="hint"></p>
+  </div>
+  <button class="wide" id="listen">🔊 Escuchar indicación</button>
+  <div class="choices" id="choices"></div>
+  <p class="feedback center" id="feedback" role="status"></p>
+  <button class="primary wide hidden" id="next">Siguiente reto →</button>
+</section>
+
+<section class="card center hidden" id="result">
+  <div class="hero">🏆</div>
+  <h2>¡Misión cumplida!</h2>
+  <p id="score"></p>
+  <p>¡Felicidades por observar, escuchar y participar!</p>
+  <button class="primary wide" id="restart">Volver a jugar</button>
+</section>
+<footer>Si el audio no está disponible, la maestra puede leer la indicación en voz alta.</footer>
+</main>
+<script>
+(()=>{
+"use strict";
+const $=id=>document.getElementById(id);
+const tasks=[
+ {level:1,emoji:"☀️",prompt:"¿Dónde está el sol?",hint:"Observa las imágenes y encuentra el sol.",options:["🌙","☀️","⭐","☁️"],answer:1},
+ {level:1,emoji:"🦋",prompt:"Encuentra el animal que vuela.",hint:"Mira con atención y elige.",options:["🐟","🐢","🦋","🐶"],answer:2},
+ {level:2,emoji:"🔵 ➡️ 🔺 ➡️ ?",prompt:"Observa y recuerda la secuencia.",hint:"¿Qué figura sigue después del círculo y el triángulo? Elige la figura que completa el patrón.",options:["⭐","🔵","🔺","❤️"],answer:1},
+ {level:2,emoji:"🐱 ➡️ 🐸 ➡️ 🐰",prompt:"Recuerda los animales.",hint:"¿Cuál de estos animales apareció primero?",options:["🐸","🐰","🐱","🐶"],answer:2},
+ {level:3,emoji:"🍎 🍌 🍇 🍐",prompt:"Escucha y actúa.",hint:"Toca la fruta roja.",options:["🍌","🍐","🍎","🍇"],answer:2},
+ {level:3,emoji:"✏️ 📘 ⚽ 🥄",prompt:"Escucha con atención.",hint:"Elige el objeto que sirve para escribir.",options:["📘","⚽","🥄","✏️"],answer:3},
+ {level:4,emoji:"⭐ ❤️ 🌙 ☀️",prompt:"Observa y sigue la indicación.",hint:"Primero encuentra la estrella y después elige el corazón.",options:["🌙","❤️","☀️","⭐"],answer:1},
+ {level:4,emoji:"🐘 🐸 🐟 🐦",prompt:"¡Último reto!",hint:"Encuentra el animal pequeño que salta.",options:["🐘","🐟","🐦","🐸"],answer:3}
+];
+let index=0,points=0,answered=false;
+function speak(){
+ if(!("speechSynthesis" in window)){ $("feedback").textContent="La voz no está disponible en este navegador. Tu maestra puede leer la indicación.";return; }
+ const synth=window.speechSynthesis;synth.cancel();
+ const utterance=new SpeechSynthesisUtterance(tasks[index].prompt+" "+tasks[index].hint);
+ utterance.lang="es-MX";utterance.rate=.82;utterance.pitch=1.05;
+ const voices=synth.getVoices();
+ const mexican=voices.filter(v=>v.lang && v.lang.toLowerCase().startsWith("es-mx"));
+ const likelyFemale=mexican.find(v=>/female|mujer|paulina|monica|sabina/i.test(v.name));
+ if(likelyFemale)utterance.voice=likelyFemale;else if(mexican[0])utterance.voice=mexican[0];
+ synth.speak(utterance);
+}
+function render(){
+ const t=tasks[index];answered=false;
+ $("level").textContent="Nivel "+t.level;
+ $("counter").textContent="Reto "+(index+1)+" de "+tasks.length;
+ $("progress").style.width=((index+1)/tasks.length*100)+"%";
+ $("picture").textContent=t.emoji;$("prompt").textContent=t.prompt;$("hint").textContent=t.hint;
+ $("feedback").textContent="";$("next").classList.add("hidden");$("choices").replaceChildren();
+ t.options.forEach((option,n)=>{
+  const button=document.createElement("button");button.className="choice";button.textContent=option;
+  button.setAttribute("aria-label","Opción "+(n+1));button.addEventListener("click",()=>choose(n));
+  $("choices").appendChild(button);
+ });
+}
+function choose(n){
+ if(answered)return;answered=true;
+ const t=tasks[index],buttons=[...$("choices").children];
+ buttons.forEach(b=>b.disabled=true);
+ if(n===t.answer){points++;$("feedback").textContent="¡Muy bien! 🌟";}
+ else $("feedback").textContent="¡Buen intento! Observa la respuesta correcta y sigamos aprendiendo. 💛";
+ buttons[t.answer].classList.add("correct");
+ $("next").classList.remove("hidden");
+ $("next").textContent=index===tasks.length-1?"Ver resultado 🏆":"Siguiente reto →";
+}
+function start(){
+ index=0;points=0;$("welcome").classList.add("hidden");$("result").classList.add("hidden");
+ $("game").classList.remove("hidden");render();
+}
+$("start").addEventListener("click",start);
+$("restart").addEventListener("click",start);
+$("listen").addEventListener("click",speak);
+$("next").addEventListener("click",()=>{
+ if(index<tasks.length-1){index++;render();}
+ else{$("game").classList.add("hidden");$("result").classList.remove("hidden");$("score").textContent="Respuestas correctas: "+points+" de "+tasks.length+".";}
+});
+})();
+</script>
+</body>
+</html>
